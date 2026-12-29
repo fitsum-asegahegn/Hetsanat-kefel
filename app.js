@@ -368,9 +368,68 @@
     return count;
   }
 
+  // Two sheets: a member × date grid with totals, and a flat list of every record.
+  async function exportAttendanceExcel() {
+    if (typeof XLSX === 'undefined') { alert(t('excel_unavailable')); return; }
+    const [members, attendance] = await Promise.all([
+      window.NKDB.getAll('members'), window.NKDB.getAll('attendance'),
+    ]);
+    if (!attendance.length) { alert(t('no_records')); return; }
+
+    // If two phones saved the same child on the same day, the latest save wins.
+    const byKey = {};
+    attendance.slice()
+      .sort((a, b) => (a.updatedAt || '').localeCompare(b.updatedAt || ''))
+      .forEach((r) => { byKey[r.memberId + '|' + r.date] = r; });
+    const records = Object.values(byKey);
+    const dates = Array.from(new Set(records.map((r) => r.date))).sort();
+
+    const memberById = {};
+    members.forEach((m) => { memberById[m.id] = m; });
+    // Active children, plus anyone (inactive or since deleted) who has history.
+    const ids = new Set(members.filter((m) => m.status !== 'inactive').map((m) => m.id));
+    records.forEach((r) => ids.add(r.memberId));
+    const people = Array.from(ids)
+      .map((id) => memberById[id] || { id, name: `${t('deleted_member')} (${id.slice(-5)})` })
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+    const gridHeader = [t('member_name'), t('member_grade'), t('family_group'), ...dates.map(fmtDate),
+      t('total_present'), t('total_absent'), t('attendance_rate') + ' %'];
+    const gridRows = people.map((m) => {
+      let present = 0, absent = 0;
+      const marks = dates.map((d) => {
+        const r = byKey[m.id + '|' + d];
+        if (!r) return ''; // no record for this child that day
+        if (r.present) { present++; return '✓'; }
+        absent++; return '✗';
+      });
+      const total = present + absent;
+      return [m.name || '', m.grade || '', m.familyGroup || '', ...marks,
+        present, absent, total ? Math.round((present / total) * 100) : ''];
+    });
+    const grid = XLSX.utils.aoa_to_sheet([gridHeader, ...gridRows]);
+    grid['!cols'] = gridHeader.map((h, i) => ({ wch: i === 0 ? 24 : Math.max(10, String(h).length + 2) }));
+
+    const nameOf = {};
+    people.forEach((m) => { nameOf[m.id] = m.name || ''; });
+    const listRows = records
+      .sort((a, b) => b.date.localeCompare(a.date) || nameOf[a.memberId].localeCompare(nameOf[b.memberId]))
+      .map((r) => [fmtDate(r.date), nameOf[r.memberId], r.present ? t('mark_present') : t('mark_absent')]);
+    const list = XLSX.utils.aoa_to_sheet([[t('program_date'), t('member_name'), t('member_status')], ...listRows]);
+    list['!cols'] = [{ wch: 34 }, { wch: 24 }, { wch: 14 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, grid, t('sheet_summary'));
+    XLSX.utils.book_append_sheet(wb, list, t('sheet_records'));
+    XLSX.writeFile(wb, `attendance-${todayIso()}.xlsx`);
+  }
+
   async function renderAttendance() {
     const wrap = el('div', { class: 'panel' });
-    wrap.appendChild(el('div', { class: 'panel-header' }, [el('h2', {}, [t('nav_attendance')])]));
+    wrap.appendChild(el('div', { class: 'panel-header' }, [
+      el('h2', {}, [t('nav_attendance')]),
+      el('button', { class: 'btn ghost', onclick: () => exportAttendanceExcel() }, [t('export_attendance')]),
+    ]));
 
     const dateInput = el('input', { type: 'date', value: todayIso() });
     const dateRow = el('div', { class: 'form-row' }, [el('label', {}, [t('pick_date')]), dateInput]);

@@ -62,6 +62,13 @@
     call_reason: { am: 'ምክንያት', en: 'Reason' },
     called_by: { am: 'የደወለው', en: 'Called by' },
     attendance_rate: { am: 'የመገኘት መጠን', en: 'Attendance rate' },
+    export_attendance: { am: '⬇ አቴንዳስ ወደ Excel', en: '⬇ Export attendance' },
+    total_present: { am: 'የተገኘበት', en: 'Days present' },
+    total_absent: { am: 'የቀረበት', en: 'Days absent' },
+    sheet_summary: { am: 'ማጠቃለያ', en: 'Summary' },
+    sheet_records: { am: 'ዝርዝር', en: 'All records' },
+    deleted_member: { am: 'የተሰረዘ አባል', en: 'Deleted member' },
+    excel_unavailable: { am: 'የExcel ክፍሉ አልተጫነም — አንዴ ኢንተርኔት አብርተው መተግበሪያውን እንደገና ይክፈቱ', en: 'Excel support did not load — reopen the app once while online' },
     no_absentees: { am: 'ክትትል የሚያስፈልገው የለም 🎉', en: 'No one needs follow-up 🎉' },
 
     // Programs
